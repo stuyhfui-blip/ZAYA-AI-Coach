@@ -3,10 +3,11 @@ description: Standalone Android AI movement analysis (Phase 0 foundation).
 publish_to: none
 version: 0.1.0+1
 environment:
-  sdk: ^3.5.0
+  sdk: ^3.13.0
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.0.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
