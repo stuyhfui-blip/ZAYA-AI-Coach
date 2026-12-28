@@ -32,8 +32,8 @@ const squat = ExerciseDefinition(
   standingKnee: 160,
   startKnee: 145,
   partialKnee: 130,
-  depthKnee: 100,
-  depthHip: 115,
+  depthKnee: 75,
+  depthHip: 85,
   maxTrunk: 55,
   limitations: 'Side view only. 2D angles; knee valgus is not visible.',
 );
