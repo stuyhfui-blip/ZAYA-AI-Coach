@@ -5,6 +5,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../engines/body_tracking/body_tracker.dart';
 import '../../engines/pose_engine/mediapipe_pose_estimator.dart';
 import '../../engines/pose_engine/ml_kit_pose_estimator.dart';
 import '../../engines/pose_engine/pose_estimator.dart';
@@ -20,6 +21,9 @@ class PoseLabScreen extends StatefulWidget {
 class _PoseLabScreenState extends State<PoseLabScreen> {
   PoseEstimator _estimator = MlKitPoseEstimator();
   bool _mediaPipe = false;
+  final BodyTracker _tracker = BodyTracker();
+  TrackedBody? _body;
+  bool _smoothing = true;
   int _totalLatency = 0;
   final Stopwatch _clock = Stopwatch()..start();
   CameraController? _controller;
@@ -82,6 +86,8 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
       _processed = 0;
       _dropped = 0;
       _totalLatency = 0;
+      _tracker.reset();
+      _body = null;
       await controller.startImageStream(
           (image) => unawaited(_onFrame(image, camera.sensorOrientation)));
     } on Exception catch (e) {
@@ -112,11 +118,12 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
       if (!mounted) return;
       final turned = rotation == 90 || rotation == 270;
       setState(() {
-        _landmarks = result;
         _imageSize = Point(
           (turned ? image.height : image.width).toDouble(),
           (turned ? image.width : image.height).toDouble(),
         );
+        _body = _tracker.update(result, _imageSize.y);
+        _landmarks = _smoothing ? _body!.landmarks : result;
         _latency = (_clock.elapsed - start).inMilliseconds;
         _processed++;
         _totalLatency += _latency;
@@ -168,8 +175,14 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
                       'Presence: ${mean.toStringAsFixed(2)}\n'
                       'Latency: $_latency ms   Average: '
                       '${_processed == 0 ? 0 : _totalLatency ~/ _processed} ms\n'
-                      'Processed: $_processed   Dropped: $_dropped',
+                      'Processed: $_processed   Dropped: $_dropped\n'
+                      'Stability: ${_body?.stability.toStringAsFixed(2) ?? '-'}   '
+                      'View: ${_body?.orientation.name ?? '-'}',
             ),
+          ),
+          TextButton(
+            onPressed: () => setState(() => _smoothing = !_smoothing),
+            child: Text('Smoothing: ${_smoothing ? 'on' : 'off'}'),
           ),
           OutlinedButton(
             onPressed: () {
