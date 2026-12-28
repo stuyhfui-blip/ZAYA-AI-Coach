@@ -102,6 +102,7 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
       _tracker.reset();
       _movement.reset();
       _reps = RepCounter(squat);
+      _feedback = 'Stand sideways, full body in view.';
       _angleStats.clear();
       _angles = const {};
       _body = null;
@@ -152,7 +153,8 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
           _feedback = 'Lost sight of you mid-rep. It was not counted.';
         }
         if (rep != null) {
-          _feedback = repFeedback(rep, analyzeRep(rep, squat));
+          _feedback = '${repFeedback(rep, analyzeRep(rep, squat))}\n'
+              'Last rep lowest knee: ${rep.minKnee.round()}°';
         }
         _latency = (_clock.elapsed - start).inMilliseconds;
         _processed++;
