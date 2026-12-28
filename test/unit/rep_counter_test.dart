@@ -62,6 +62,15 @@ void main() {
     expect(analyzeRep(rep!, pushUp).single.id, 'body_line');
   });
 
+  test('getting up from a push-up is not a rep', () {
+    final counter = RepCounter(pushUp);
+    for (final (i, hip) in [170.0, 170.0, 100.0, 170.0].indexed) {
+      counter.add({'leftElbow': i == 0 || i == 3 ? 170 : 80, 'leftHip': hip},
+          Duration(milliseconds: i * 700));
+    }
+    expect(counter.complete + counter.incomplete, 0);
+  });
+
   test('flags a shallow rep', () {
     final counter = RepCounter(squat);
     final rep = run(counter, [170, 135, 120, 135, 170]);
