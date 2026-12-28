@@ -1,0 +1,45 @@
+import '../../engines/biomechanics/joint_angles.dart';
+import '../../engines/body_tracking/body_tracker.dart';
+import '../../engines/coaching_engine/coach.dart';
+import '../../engines/exercise_engine/exercise_definition.dart';
+import '../../engines/form_analysis/form_analyzer.dart';
+import '../../engines/pose_engine/pose_estimator.dart';
+import '../../engines/repetition_engine/rep_counter.dart';
+
+/// UI-free entry point to the coach: feed landmarks, read results.
+class CoachSession {
+  CoachSession(this.exercise) : reps = RepCounter(exercise);
+
+  final ExerciseDefinition exercise;
+  final RepCounter reps;
+  final List<Rep> history = [];
+  final BodyTracker _tracker = BodyTracker();
+  TrackedBody? body;
+  Map<String, double> angles = const {};
+  String _feedback = 'Sideways to camera, full body in view.';
+
+  /// Camera problems are reported before technique.
+  String get message =>
+      cameraWarning(angles, body?.orientation ?? BodyOrientation.unknown,
+          exercise.joint) ??
+      _feedback;
+
+  void update(List<Landmark> raw,
+      {required double width,
+      required double height,
+      required Duration time}) {
+    final tracked = body = _tracker.update(raw, height, width);
+    angles = jointAngles(tracked.landmarks);
+    // 2D joint angles are meaningless from the front.
+    final front = tracked.orientation == BodyOrientation.frontOrBack;
+    final rep = reps.add(front ? const {} : angles, time);
+    if (reps.takeRejected()) {
+      _feedback = 'Lost sight of you mid-rep. It was not counted.';
+    }
+    if (rep != null) {
+      history.add(rep);
+      _feedback = '${repFeedback(rep, analyzeRep(rep, exercise))}\n'
+          'Last rep lowest ${exercise.joint}: ${rep.minAngle.round()}°';
+    }
+  }
+}
