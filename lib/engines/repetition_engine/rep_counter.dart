@@ -103,6 +103,12 @@ class RepCounter {
         _frames = _valid = 1;
       }
     } else {
+      // Getting up or kneeling is not a repetition.
+      final abort = exercise.abortHip;
+      if (abort != null && hip < abort) {
+        state = 'waiting';
+        return null;
+      }
       _valid++;
       if (knee < _minAngle) {
         _minAngle = knee;
