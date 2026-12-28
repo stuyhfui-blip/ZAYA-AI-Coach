@@ -3,11 +3,14 @@ import 'dart:math';
 import '../exercise_engine/exercise_definition.dart';
 
 class Rep {
-  const Rep(this.complete, this.minKnee, this.maxTrunk, this.descent,
-      this.duration, this.confidence);
+  const Rep(this.complete, this.minAngle, this.maxTrunk, this.descent,
+      this.duration, this.confidence,
+      [this.minHip = 180]);
+
+  final double minHip;
 
   final bool complete;
-  final double minKnee;
+  final double minAngle;
   final double? maxTrunk;
   final Duration descent;
   final Duration duration;
@@ -45,9 +48,21 @@ class RepCounter {
   Duration _standing = Duration.zero;
   Duration _bottom = Duration.zero;
   Duration _seen = Duration.zero;
-  double _minKnee = 180;
+  double _minAngle = 180;
   double _minHip = 180;
   double? _trunk;
+  final List<double> _recentTrunk = [];
+
+  /// Median of three samples, so one bad frame cannot set the maximum.
+  void _addTrunk(double? value) {
+    // Beyond horizontal the skeleton has flipped; it is not a real lean.
+    if (value == null || value > 90) return;
+    _recentTrunk.add(value);
+    if (_recentTrunk.length > 3) _recentTrunk.removeAt(0);
+    if (_recentTrunk.length < 3) return;
+    final median = ([..._recentTrunk]..sort())[1];
+    _trunk = max(_trunk ?? 0, median);
+  }
   int _frames = 0;
   int _valid = 0;
 
@@ -58,7 +73,7 @@ class RepCounter {
       return v.isEmpty ? null : v.reduce((a, b) => a + b) / v.length;
     }
 
-    final knee = mean('Knee');
+    final knee = mean(exercise.joint);
     final hip = mean('Hip');
     if (state == 'moving') _frames++;
     if (knee == null || hip == null) {
@@ -69,36 +84,37 @@ class RepCounter {
     _seen = time;
 
     if (state == 'waiting') {
-      if (knee >= exercise.standingKnee) {
+      if (knee >= exercise.topAngle) {
         state = 'ready';
         _standing = time;
       }
     } else if (state == 'ready') {
       // Time the descent from the last upright frame.
-      if (knee >= exercise.standingKnee) _standing = time;
-      if (knee < exercise.startKnee) {
+      if (knee >= exercise.topAngle) _standing = time;
+      if (knee < exercise.startAngle) {
         state = 'moving';
         _start = _standing;
         _bottom = time;
-        _minKnee = knee;
+        _minAngle = knee;
         _minHip = hip;
-        _trunk = angles['trunk'];
+        _trunk = null;
+        _recentTrunk.clear();
+        _addTrunk(angles['trunk']);
         _frames = _valid = 1;
       }
     } else {
       _valid++;
-      if (knee < _minKnee) {
-        _minKnee = knee;
+      if (knee < _minAngle) {
+        _minAngle = knee;
         _bottom = time;
       }
       _minHip = min(_minHip, hip);
-      final trunk = angles['trunk'];
-      if (trunk != null) _trunk = max(_trunk ?? 0, trunk);
-      if (knee >= exercise.standingKnee) {
+      _addTrunk(angles['trunk']);
+      if (knee >= exercise.topAngle) {
         state = 'ready';
         _standing = time;
         final duration = time - _start;
-        if (duration < minDuration || _minKnee > exercise.partialKnee) {
+        if (duration < minDuration || _minAngle > exercise.partialAngle) {
           return null;
         }
         // Too many unseen frames: do not count what was not observed.
@@ -106,11 +122,11 @@ class RepCounter {
           _rejected = true;
           return null;
         }
-        final full = _minKnee <= exercise.depthKnee &&
-            _minHip <= exercise.depthHip;
+        final full = _minAngle <= exercise.depthAngle &&
+            _minHip <= (exercise.depthHip ?? 180);
         full ? complete++ : incomplete++;
-        return Rep(full, _minKnee, _trunk, _bottom - _start, duration,
-            _valid / _frames);
+        return Rep(full, _minAngle, _trunk, _bottom - _start, duration,
+            _valid / _frames, _minHip);
       }
     }
     return null;
