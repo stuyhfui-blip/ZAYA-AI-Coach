@@ -4,6 +4,7 @@ import 'package:camera/camera.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../engines/camera_engine/frame_stats.dart';
+import '../../engines/camera_engine/low_light.dart';
 
 /// Live preview and diagnostics. Frames are counted, never stored or sent.
 class CameraLabScreen extends StatefulWidget {
@@ -22,6 +23,7 @@ class _CameraLabScreenState extends State<CameraLabScreen>
   Timer? _refresh;
   String? _error;
   int _index = 0;
+  double? _luma;
   bool _opening = false;
 
   @override
@@ -56,7 +58,19 @@ class _CameraLabScreenState extends State<CameraLabScreen>
         return;
       }
       _stats.reset();
-      await next.startImageStream((_) => _stats.add(_clock.elapsed));
+      _luma = null;
+      await next.startImageStream((image) {
+        _stats.add(_clock.elapsed);
+        // Sample brightness on every 10th frame to keep the callback cheap.
+        if (_stats.total % 10 != 1) return;
+        final plane = image.planes.first;
+        _luma = meanLuma(
+          plane.bytes,
+          width: image.width,
+          height: image.height,
+          bytesPerRow: plane.bytesPerRow,
+        );
+      });
       _controller = next;
       _error = null;
     } on CameraException catch (e) {
@@ -115,6 +129,11 @@ class _CameraLabScreenState extends State<CameraLabScreen>
                   : Text(_error ?? 'Starting camera...'),
             ),
           ),
+          if (controller != null && (_luma ?? 255) < lowLightThreshold)
+            const Text(
+              'Low light: move to a brighter place.',
+              style: TextStyle(color: Colors.orange),
+            ),
           if (controller != null)
             Padding(
               padding: const EdgeInsets.all(12),
@@ -122,7 +141,8 @@ class _CameraLabScreenState extends State<CameraLabScreen>
                 'Lens: ${controller.description.lensDirection.name}\n'
                 'Resolution: ${size?.width.toInt()} x ${size?.height.toInt()}\n'
                 'Sensor orientation: ${controller.description.sensorOrientation}°\n'
-                'FPS: ${_stats.fps}   Frames: ${_stats.total}',
+                'FPS: ${_stats.fps}   Frames: ${_stats.total}\n'
+                'Brightness: ${_luma?.round() ?? '-'}',
               ),
             ),
           Padding(
