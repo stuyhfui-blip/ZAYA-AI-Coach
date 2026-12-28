@@ -33,9 +33,10 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
   bool _smoothing = true;
   bool _showAngles = false;
   bool _squatMode = false;
+  ExerciseDefinition _exercise = squat;
   final List<Rep> _history = [];
   RepCounter _reps = RepCounter(squat);
-  String _feedback = 'Stand sideways, full body in view.';
+  String _feedback = 'Sideways to camera, full body in view.';
   final MovementAnalyzer _movement = MovementAnalyzer();
   Map<String, double> _angles = const {};
   final Map<String, AngleStats> _angleStats = {};
@@ -103,9 +104,9 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
       _totalLatency = 0;
       _tracker.reset();
       _movement.reset();
-      _reps = RepCounter(squat);
+      _reps = RepCounter(_exercise);
       _history.clear();
-      _feedback = 'Stand sideways, full body in view.';
+      _feedback = 'Sideways to camera, full body in view.';
       _angleStats.clear();
       _angles = const {};
       _body = null;
@@ -157,8 +158,8 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
         }
         if (rep != null) {
           _history.add(rep);
-          _feedback = '${repFeedback(rep, analyzeRep(rep, squat))}\n'
-              'Last rep lowest knee: ${rep.minKnee.round()}°';
+          _feedback = '${repFeedback(rep, analyzeRep(rep, _exercise))}\n'
+              'Last rep lowest ${_exercise.joint}: ${rep.minAngle.round()}°';
         }
         _latency = (_clock.elapsed - start).inMilliseconds;
         _processed++;
@@ -200,8 +201,9 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
 
   String _squatReport() {
     final warning =
-        cameraWarning(_angles, _body?.orientation ?? BodyOrientation.unknown);
-    return '${squat.name}\n'
+        cameraWarning(_angles, _body?.orientation ?? BodyOrientation.unknown,
+        _exercise.joint);
+    return '${_exercise.name}\n'
         'Reps: ${_reps.complete}   Incomplete: ${_reps.incomplete}\n'
         'State: ${_reps.state}\n'
         '${warning ?? _feedback}';
@@ -213,6 +215,8 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
       text: sessionReport(
         provider: _mediaPipe ? 'MediaPipe' : 'ML Kit',
         reps: _history,
+        exercise: _exercise.name,
+        joint: _exercise.joint.toLowerCase(),
         latencyMs: _processed == 0 ? 0 : _totalLatency ~/ _processed,
         processed: _processed,
         dropped: _dropped,
@@ -271,12 +275,22 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
           FilledButton.tonal(
             onPressed: () => setState(() {
               _squatMode = !_squatMode;
-              _reps = RepCounter(squat);
+              _reps = RepCounter(_exercise);
               _history.clear();
-              _feedback = 'Stand sideways, full body in view.';
+              _feedback = 'Sideways to camera, full body in view.';
             }),
-            child: Text(_squatMode ? 'Stop squat coach' : 'Start squat coach'),
+            child: Text(_squatMode ? 'Stop coach' : 'Start coach'),
           ),
+          if (_squatMode)
+            TextButton(
+              onPressed: () => setState(() {
+                _exercise = _exercise == squat ? pushUp : squat;
+                _reps = RepCounter(_exercise);
+                _history.clear();
+                _feedback = 'Sideways to camera, full body in view.';
+              }),
+              child: Text('Exercise: ${_exercise.name}'),
+            ),
           if (_squatMode)
             TextButton(
               onPressed: _copyReport,
