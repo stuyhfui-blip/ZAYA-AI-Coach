@@ -1,0 +1,92 @@
+import 'dart:math';
+
+import '../exercise_engine/exercise_definition.dart';
+
+class Rep {
+  const Rep(this.complete, this.minKnee, this.maxTrunk, this.descent,
+      this.duration, this.confidence);
+
+  final bool complete;
+  final double minKnee;
+  final double? maxTrunk;
+  final Duration descent;
+  final Duration duration;
+
+  /// Share of frames during the rep with a visible knee and hip.
+  final double confidence;
+}
+
+/// Standing -> moving -> standing. Lost tracking aborts without counting.
+class RepCounter {
+  RepCounter(this.exercise);
+
+  static const Duration maxGap = Duration(seconds: 1);
+  static const Duration minDuration = Duration(milliseconds: 800);
+
+  final ExerciseDefinition exercise;
+  int complete = 0;
+  int incomplete = 0;
+  String state = 'waiting';
+
+  Duration _start = Duration.zero;
+  Duration _bottom = Duration.zero;
+  Duration _seen = Duration.zero;
+  double _minKnee = 180;
+  double _minHip = 180;
+  double? _trunk;
+  int _frames = 0;
+  int _valid = 0;
+
+  /// Returns the repetition that ended on this frame, if any.
+  Rep? add(Map<String, double> angles, Duration time) {
+    double? mean(String joint) {
+      final v = [angles['left$joint'], angles['right$joint']].nonNulls;
+      return v.isEmpty ? null : v.reduce((a, b) => a + b) / v.length;
+    }
+
+    final knee = mean('Knee');
+    final hip = mean('Hip');
+    if (state == 'moving') _frames++;
+    if (knee == null || hip == null) {
+      if (time - _seen > maxGap) state = 'waiting';
+      return null;
+    }
+    if (time - _seen > maxGap) state = 'waiting';
+    _seen = time;
+
+    if (state == 'waiting') {
+      if (knee >= exercise.standingKnee) state = 'ready';
+    } else if (state == 'ready') {
+      if (knee < exercise.startKnee) {
+        state = 'moving';
+        _start = _bottom = time;
+        _minKnee = knee;
+        _minHip = hip;
+        _trunk = angles['trunk'];
+        _frames = _valid = 1;
+      }
+    } else {
+      _valid++;
+      if (knee < _minKnee) {
+        _minKnee = knee;
+        _bottom = time;
+      }
+      _minHip = min(_minHip, hip);
+      final trunk = angles['trunk'];
+      if (trunk != null) _trunk = max(_trunk ?? 0, trunk);
+      if (knee >= exercise.standingKnee) {
+        state = 'ready';
+        final duration = time - _start;
+        if (duration < minDuration || _minKnee > exercise.partialKnee) {
+          return null;
+        }
+        final full = _minKnee <= exercise.depthKnee &&
+            _minHip <= exercise.depthHip;
+        full ? complete++ : incomplete++;
+        return Rep(full, _minKnee, _trunk, _bottom - _start, duration,
+            _valid / _frames);
+      }
+    }
+    return null;
+  }
+}
