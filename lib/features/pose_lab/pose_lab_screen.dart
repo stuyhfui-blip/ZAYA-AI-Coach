@@ -7,15 +7,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../engines/analytics_engine/session_report.dart';
 import '../../engines/biomechanics/joint_angles.dart';
-import '../../engines/body_tracking/body_tracker.dart';
-import '../../engines/coaching_engine/coach.dart';
 import '../../engines/exercise_engine/exercise_definition.dart';
-import '../../engines/form_analysis/form_analyzer.dart';
 import '../../engines/movement_engine/movement_analyzer.dart';
 import '../../engines/pose_engine/mediapipe_pose_estimator.dart';
 import '../../engines/pose_engine/ml_kit_pose_estimator.dart';
 import '../../engines/pose_engine/pose_estimator.dart';
-import '../../engines/repetition_engine/rep_counter.dart';
+import '../../integration/future_zaya_adapter/coach_session.dart';
 
 /// Live skeleton and inference diagnostics. Portrait only.
 class PoseLabScreen extends StatefulWidget {
@@ -27,18 +24,12 @@ class PoseLabScreen extends StatefulWidget {
 
 class _PoseLabScreenState extends State<PoseLabScreen> {
   PoseEstimator _estimator = MlKitPoseEstimator();
-  bool _mediaPipe = false;
-  final BodyTracker _tracker = BodyTracker();
-  TrackedBody? _body;
+  bool _mediaPipe = true;
+  CoachSession _session = CoachSession(squat);
   bool _smoothing = true;
   bool _showAngles = false;
   bool _squatMode = false;
-  ExerciseDefinition _exercise = squat;
-  final List<Rep> _history = [];
-  RepCounter _reps = RepCounter(squat);
-  String _feedback = 'Sideways to camera, full body in view.';
   final MovementAnalyzer _movement = MovementAnalyzer();
-  Map<String, double> _angles = const {};
   final Map<String, AngleStats> _angleStats = {};
   int _totalLatency = 0;
   final Stopwatch _clock = Stopwatch()..start();
@@ -102,14 +93,9 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
       _processed = 0;
       _dropped = 0;
       _totalLatency = 0;
-      _tracker.reset();
       _movement.reset();
-      _reps = RepCounter(_exercise);
-      _history.clear();
-      _feedback = 'Sideways to camera, full body in view.';
+      _session = CoachSession(_session.exercise);
       _angleStats.clear();
-      _angles = const {};
-      _body = null;
       await controller.startImageStream(
           (image) => unawaited(_onFrame(image, camera.sensorOrientation)));
     } on Exception catch (e) {
@@ -144,23 +130,12 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
           (turned ? image.height : image.width).toDouble(),
           (turned ? image.width : image.height).toDouble(),
         );
-        _body = _tracker.update(result, _imageSize.y, _imageSize.x);
-        _landmarks = _smoothing ? _body!.landmarks : result;
-        _angles = jointAngles(_body!.landmarks);
-        _angles.forEach(
+        _session.update(result,
+            width: _imageSize.x, height: _imageSize.y, time: start);
+        _landmarks = _smoothing ? _session.body!.landmarks : result;
+        _session.angles.forEach(
             (id, a) => _angleStats.putIfAbsent(id, AngleStats.new).add(a, start));
-        _movement.add(_angles, start);
-        // 2D knee angles are meaningless from the front.
-        final front = _body!.orientation == BodyOrientation.frontOrBack;
-        final rep = _reps.add(front ? const {} : _angles, start);
-        if (_reps.takeRejected()) {
-          _feedback = 'Lost sight of you mid-rep. It was not counted.';
-        }
-        if (rep != null) {
-          _history.add(rep);
-          _feedback = '${repFeedback(rep, analyzeRep(rep, _exercise))}\n'
-              'Last rep lowest ${_exercise.joint}: ${rep.minAngle.round()}°';
-        }
+        _movement.add(_session.angles, start);
         _latency = (_clock.elapsed - start).inMilliseconds;
         _processed++;
         _totalLatency += _latency;
@@ -174,7 +149,7 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
 
   /// Value and velocity; "-" when not measurable.
   String _describe(String id) {
-    final value = _angles[id];
+    final value = _session.angles[id];
     if (value == null) return '-';
     final s = _angleStats[id]!;
     return '${value.round()}° (${s.velocity?.round() ?? '-'}°/s)';
@@ -190,8 +165,8 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
       'Trunk: ${_describe('trunk')}',
     ];
     for (final joint in ['Elbow', 'Shoulder', 'Hip', 'Knee', 'Ankle']) {
-      final l = _angles['left$joint'];
-      final r = _angles['right$joint'];
+      final l = _session.angles['left$joint'];
+      final r = _session.angles['right$joint'];
       final diff = l == null || r == null ? '-' : '${(l - r).abs().round()}°';
       lines.add('$joint  L ${_describe('left$joint')}\n'
           '    R ${_describe('right$joint')}  diff $diff');
@@ -200,14 +175,11 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
   }
 
   String _squatReport() {
-    final warning =
-        cameraWarning(_angles, _body?.orientation ?? BodyOrientation.unknown,
-        _exercise.joint);
-    return '${_exercise.name}\n'
-        'Reps: ${_reps.complete}   Incomplete: ${_reps.incomplete}\n'
-        'State: ${_reps.state}   ${_exercise.joint}: '
-        '${(_angles['left${_exercise.joint}'] ?? _angles['right${_exercise.joint}'])?.round() ?? '-'}°\n'
-        '${warning ?? _feedback}';
+    return '${_session.exercise.name}\n'
+        'Reps: ${_session.reps.complete}   Incomplete: ${_session.reps.incomplete}\n'
+        'State: ${_session.reps.state}   ${_session.exercise.joint}: '
+        '${(_session.angles['left${_session.exercise.joint}'] ?? _session.angles['right${_session.exercise.joint}'])?.round() ?? '-'}°\n'
+        '${_session.message}';
   }
 
   Future<void> _copyReport() async {
@@ -215,9 +187,9 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
     await Clipboard.setData(ClipboardData(
       text: sessionReport(
         provider: _mediaPipe ? 'MediaPipe' : 'ML Kit',
-        reps: _history,
-        exercise: _exercise.name,
-        joint: _exercise.joint.toLowerCase(),
+        reps: _session.history,
+        exercise: _session.exercise.name,
+        joint: _session.exercise.joint.toLowerCase(),
         latencyMs: _processed == 0 ? 0 : _totalLatency ~/ _processed,
         processed: _processed,
         dropped: _dropped,
@@ -269,28 +241,23 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
                       'Latency: $_latency ms   Average: '
                       '${_processed == 0 ? 0 : _totalLatency ~/ _processed} ms\n'
                       'Processed: $_processed   Dropped: $_dropped\n'
-                      'Stability: ${_body?.stability.toStringAsFixed(2) ?? '-'}   '
-                      'View: ${_body?.orientation.name ?? '-'}',
+                      'Stability: ${_session.body?.stability.toStringAsFixed(2) ?? '-'}   '
+                      'View: ${_session.body?.orientation.name ?? '-'}',
             ),
           ),
           FilledButton.tonal(
             onPressed: () => setState(() {
               _squatMode = !_squatMode;
-              _reps = RepCounter(_exercise);
-              _history.clear();
-              _feedback = 'Sideways to camera, full body in view.';
+              _session = CoachSession(_session.exercise);
             }),
             child: Text(_squatMode ? 'Stop coach' : 'Start coach'),
           ),
           if (_squatMode)
             TextButton(
               onPressed: () => setState(() {
-                _exercise = _exercise == squat ? pushUp : squat;
-                _reps = RepCounter(_exercise);
-                _history.clear();
-                _feedback = 'Sideways to camera, full body in view.';
+                _session = CoachSession(_session.exercise == squat ? pushUp : squat);
               }),
-              child: Text('Exercise: ${_exercise.name}'),
+              child: Text('Exercise: ${_session.exercise.name}'),
             ),
           if (_squatMode)
             TextButton(
@@ -301,7 +268,6 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
             onPressed: () => setState(() {
               _showAngles = !_showAngles;
               _angleStats.clear();
-              _angles = const {};
             }),
             child: Text(_showAngles ? 'Show diagnostics' : 'Show angles'),
           ),
