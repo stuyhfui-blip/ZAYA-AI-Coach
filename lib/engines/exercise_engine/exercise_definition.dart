@@ -13,6 +13,7 @@ class ExerciseDefinition {
     this.depthHip,
     this.maxTrunk,
     this.minHip,
+    this.abortHip,
   });
 
   final String id;
@@ -33,6 +34,9 @@ class ExerciseDefinition {
   /// Below this hip angle the body line is broken.
   final double? minHip;
   final String limitations;
+
+  /// Below this hip angle the person has left the exercise position.
+  final double? abortHip;
 }
 
 const squat = ExerciseDefinition(
@@ -54,10 +58,11 @@ const pushUp = ExerciseDefinition(
   name: 'Push-up',
   muscles: 'Chest, triceps; secondary: shoulders, core',
   joint: 'Elbow',
-  topAngle: 150,
-  startAngle: 135,
-  partialAngle: 125,
+  topAngle: 140,
+  startAngle: 125,
+  partialAngle: 115,
   depthAngle: 90,
   minHip: 150,
+  abortHip: 120,
   limitations: 'Side view only, knees visible. Elbow flare is not visible.',
 );
