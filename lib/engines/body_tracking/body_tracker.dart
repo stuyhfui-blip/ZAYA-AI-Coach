@@ -17,7 +17,7 @@ class TrackedBody {
 
 /// Simplified One Euro filtering with jump rejection. Unseen joints are never invented.
 class BodyTracker {
-  static const double minConfidence = 0.5;
+  static const double minConfidence = 0.65;
   static const double minCutoff = 1.5; // Hz when still.
   static const double beta = 5; // Raises the cutoff as movement speeds up.
   static const double maxJump = 0.25; // Share of image height per frame.
@@ -43,11 +43,17 @@ class BodyTracker {
     _stability = 0;
   }
 
-  TrackedBody update(List<Landmark> raw, double imageHeight) {
+  TrackedBody update(List<Landmark> raw, double imageHeight,
+      [double? imageWidth]) {
     final out = <String, Landmark>{};
     final jumped = <String>{};
     for (final l in raw) {
       if ((l.visibility ?? l.presence) < minConfidence) continue;
+      // Points outside the frame are guesses, not observations.
+      if (imageWidth != null &&
+          (l.x < 0 || l.x > imageWidth || l.y < 0 || l.y > imageHeight)) {
+        continue;
+      }
       final old = _states[l.id];
       var x = l.x;
       var y = l.y;
