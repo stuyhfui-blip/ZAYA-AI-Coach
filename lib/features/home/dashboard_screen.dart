@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/configuration/app_config.dart';
+import '../camera_lab/camera_lab_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({required this.config, super.key});
@@ -10,8 +11,9 @@ class DashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rows = <(String, String)>[
-      ('Project status', '${config.phase}: foundation'),
-      ('Engines', 'Not implemented'),
+      ('Project status', 'Phase 1: camera'),
+      ('Camera engine', 'Under test'),
+      ('Other engines', 'Not implemented'),
       ('Device information', 'Not collected yet'),
       ('Processing', 'Idle'),
       ('Latest test results', 'None recorded'),
@@ -23,6 +25,12 @@ class DashboardScreen extends StatelessWidget {
         children: [
           for (final (title, value) in rows)
             Card(child: ListTile(title: Text(title), subtitle: Text(value))),
+          FilledButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const CameraLabScreen()),
+            ),
+            child: const Text('Open Camera Lab'),
+          ),
         ],
       ),
     );
