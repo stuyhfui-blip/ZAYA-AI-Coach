@@ -148,6 +148,9 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
         // 2D knee angles are meaningless from the front.
         final front = _body!.orientation == BodyOrientation.frontOrBack;
         final rep = _reps.add(front ? const {} : _angles, start);
+        if (_reps.takeRejected()) {
+          _feedback = 'Lost sight of you mid-rep. It was not counted.';
+        }
         if (rep != null) {
           _feedback = repFeedback(rep, analyzeRep(rep, squat));
         }
