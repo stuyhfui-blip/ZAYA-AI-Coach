@@ -7,4 +7,4 @@ Modules are added only when their interfaces are defined.
 ## Decisions
 - Android only.
 - No pose provider selected until the Phase 2 benchmark.
-- No third-party runtime dependencies in Phase 0.
+- UI uses the official material_ui package (SDK Material is deprecated).
