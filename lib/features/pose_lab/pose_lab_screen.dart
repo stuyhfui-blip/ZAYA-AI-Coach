@@ -5,6 +5,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../engines/biomechanics/joint_angles.dart';
 import '../../engines/body_tracking/body_tracker.dart';
 import '../../engines/pose_engine/mediapipe_pose_estimator.dart';
 import '../../engines/pose_engine/ml_kit_pose_estimator.dart';
@@ -24,6 +25,9 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
   final BodyTracker _tracker = BodyTracker();
   TrackedBody? _body;
   bool _smoothing = true;
+  bool _showAngles = false;
+  Map<String, double> _angles = const {};
+  final Map<String, AngleStats> _angleStats = {};
   int _totalLatency = 0;
   final Stopwatch _clock = Stopwatch()..start();
   CameraController? _controller;
@@ -87,6 +91,8 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
       _dropped = 0;
       _totalLatency = 0;
       _tracker.reset();
+      _angleStats.clear();
+      _angles = const {};
       _body = null;
       await controller.startImageStream(
           (image) => unawaited(_onFrame(image, camera.sensorOrientation)));
@@ -124,6 +130,9 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
         );
         _body = _tracker.update(result, _imageSize.y);
         _landmarks = _smoothing ? _body!.landmarks : result;
+        _angles = jointAngles(_body!.landmarks);
+        _angles.forEach(
+            (id, a) => _angleStats.putIfAbsent(id, AngleStats.new).add(a, start));
         _latency = (_clock.elapsed - start).inMilliseconds;
         _processed++;
         _totalLatency += _latency;
@@ -133,6 +142,27 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
     } finally {
       _busy = false;
     }
+  }
+
+  /// Value, range of motion and velocity; "-" when not measurable.
+  String _describe(String id) {
+    final value = _angles[id];
+    if (value == null) return '-';
+    final s = _angleStats[id]!;
+    return '${value.round()}° (ROM ${s.range.round()}, '
+        '${s.velocity?.round() ?? '-'}°/s)';
+  }
+
+  String _angleReport() {
+    final lines = <String>['Trunk: ${_describe('trunk')}'];
+    for (final joint in ['Elbow', 'Shoulder', 'Hip', 'Knee', 'Ankle']) {
+      final l = _angles['left$joint'];
+      final r = _angles['right$joint'];
+      final diff = l == null || r == null ? '-' : '${(l - r).abs().round()}°';
+      lines.add('$joint  L ${_describe('left$joint')}\n'
+          '    R ${_describe('right$joint')}  diff $diff');
+    }
+    return lines.join('\n');
   }
 
   @override
@@ -171,6 +201,7 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
             padding: const EdgeInsets.all(12),
             child: Text(
               _error ??
+                  (_showAngles ? _angleReport() : null) ??
                   'Landmarks: ${_landmarks.length}   '
                       'Presence: ${mean.toStringAsFixed(2)}\n'
                       'Latency: $_latency ms   Average: '
@@ -179,6 +210,14 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
                       'Stability: ${_body?.stability.toStringAsFixed(2) ?? '-'}   '
                       'View: ${_body?.orientation.name ?? '-'}',
             ),
+          ),
+          TextButton(
+            onPressed: () => setState(() {
+              _showAngles = !_showAngles;
+              _angleStats.clear();
+              _angles = const {};
+            }),
+            child: Text(_showAngles ? 'Show diagnostics' : 'Show angles'),
           ),
           TextButton(
             onPressed: () => setState(() => _smoothing = !_smoothing),
