@@ -42,6 +42,7 @@ class RepCounter {
   }
 
   Duration _start = Duration.zero;
+  Duration _standing = Duration.zero;
   Duration _bottom = Duration.zero;
   Duration _seen = Duration.zero;
   double _minKnee = 180;
@@ -68,11 +69,17 @@ class RepCounter {
     _seen = time;
 
     if (state == 'waiting') {
-      if (knee >= exercise.standingKnee) state = 'ready';
+      if (knee >= exercise.standingKnee) {
+        state = 'ready';
+        _standing = time;
+      }
     } else if (state == 'ready') {
+      // Time the descent from the last upright frame.
+      if (knee >= exercise.standingKnee) _standing = time;
       if (knee < exercise.startKnee) {
         state = 'moving';
-        _start = _bottom = time;
+        _start = _standing;
+        _bottom = time;
         _minKnee = knee;
         _minHip = hip;
         _trunk = angles['trunk'];
@@ -89,6 +96,7 @@ class RepCounter {
       if (trunk != null) _trunk = max(_trunk ?? 0, trunk);
       if (knee >= exercise.standingKnee) {
         state = 'ready';
+        _standing = time;
         final duration = time - _start;
         if (duration < minDuration || _minKnee > exercise.partialKnee) {
           return null;
