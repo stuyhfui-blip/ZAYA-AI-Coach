@@ -27,6 +27,19 @@ class RepCounter {
   int complete = 0;
   int incomplete = 0;
   String state = 'waiting';
+  bool _rejected = false;
+
+  /// True once after a repetition was dropped because it could not be seen.
+  bool takeRejected() {
+    final value = _rejected;
+    _rejected = false;
+    return value;
+  }
+
+  void _lose() {
+    if (state == 'moving') _rejected = true;
+    state = 'waiting';
+  }
 
   Duration _start = Duration.zero;
   Duration _bottom = Duration.zero;
@@ -48,10 +61,10 @@ class RepCounter {
     final hip = mean('Hip');
     if (state == 'moving') _frames++;
     if (knee == null || hip == null) {
-      if (time - _seen > maxGap) state = 'waiting';
+      if (time - _seen > maxGap) _lose();
       return null;
     }
-    if (time - _seen > maxGap) state = 'waiting';
+    if (time - _seen > maxGap) _lose();
     _seen = time;
 
     if (state == 'waiting') {
@@ -78,6 +91,11 @@ class RepCounter {
         state = 'ready';
         final duration = time - _start;
         if (duration < minDuration || _minKnee > exercise.partialKnee) {
+          return null;
+        }
+        // Too many unseen frames: do not count what was not observed.
+        if (_valid / _frames < 0.7) {
+          _rejected = true;
           return null;
         }
         final full = _minKnee <= exercise.depthKnee &&
