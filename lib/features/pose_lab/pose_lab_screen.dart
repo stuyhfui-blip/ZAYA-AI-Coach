@@ -5,6 +5,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../engines/pose_engine/mediapipe_pose_estimator.dart';
 import '../../engines/pose_engine/ml_kit_pose_estimator.dart';
 import '../../engines/pose_engine/pose_estimator.dart';
 
@@ -17,7 +18,9 @@ class PoseLabScreen extends StatefulWidget {
 }
 
 class _PoseLabScreenState extends State<PoseLabScreen> {
-  final PoseEstimator _estimator = MlKitPoseEstimator();
+  PoseEstimator _estimator = MlKitPoseEstimator();
+  bool _mediaPipe = false;
+  int _totalLatency = 0;
   final Stopwatch _clock = Stopwatch()..start();
   CameraController? _controller;
   List<Landmark> _landmarks = const [];
@@ -46,6 +49,13 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
       _controller = null;
       if (mounted) setState(() => _landmarks = const []);
       await old?.dispose();
+      while (_busy) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      await _estimator.dispose();
+      _estimator =
+          _mediaPipe ? MediaPipePoseEstimator() : MlKitPoseEstimator();
+      _error = null;
       await _estimator.initialize();
       final cameras = await availableCameras();
       if (cameras.isEmpty) {
@@ -71,10 +81,11 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
       _error = null;
       _processed = 0;
       _dropped = 0;
+      _totalLatency = 0;
       await controller.startImageStream(
           (image) => unawaited(_onFrame(image, camera.sensorOrientation)));
-    } on CameraException catch (e) {
-      _error = '${e.code}: ${e.description ?? 'camera error'}';
+    } on Exception catch (e) {
+      _error = '$e';
     } finally {
       _opening = false;
       if (mounted) setState(() {});
@@ -108,9 +119,10 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
         );
         _latency = (_clock.elapsed - start).inMilliseconds;
         _processed++;
+        _totalLatency += _latency;
       });
-    } on PlatformException catch (e) {
-      if (mounted) setState(() => _error = 'Pose error: ${e.message}');
+    } on Exception catch (e) {
+      if (mounted) setState(() => _error = 'Pose error: $e');
     } finally {
       _busy = false;
     }
@@ -131,7 +143,7 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
         ? 0.0
         : _landmarks.fold(0.0, (s, l) => s + l.presence) / _landmarks.length;
     return Scaffold(
-      appBar: AppBar(title: const Text('Pose Lab (ML Kit)')),
+      appBar: AppBar(title: Text('Pose Lab (${_mediaPipe ? 'MediaPipe' : 'ML Kit'})')),
       body: Column(
         children: [
           Expanded(
@@ -154,9 +166,18 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
               _error ??
                   'Landmarks: ${_landmarks.length}   '
                       'Presence: ${mean.toStringAsFixed(2)}\n'
-                      'Latency: $_latency ms\n'
+                      'Latency: $_latency ms   Average: '
+                      '${_processed == 0 ? 0 : _totalLatency ~/ _processed} ms\n'
                       'Processed: $_processed   Dropped: $_dropped',
             ),
+          ),
+          OutlinedButton(
+            onPressed: () {
+              if (_opening) return;
+              _mediaPipe = !_mediaPipe;
+              unawaited(_open());
+            },
+            child: const Text('Switch engine'),
           ),
           FilledButton(
             onPressed: () {
@@ -198,7 +219,7 @@ class _Skeleton extends CustomPainter {
       ..strokeWidth = 3;
     final points = <String, Offset>{};
     for (final l in landmarks) {
-      if (l.presence < 0.5) continue;
+      if ((l.visibility ?? l.presence) < 0.5) continue;
       final p = toView(l.x, l.y,
           image: image,
           view: Point(size.width, size.height),
