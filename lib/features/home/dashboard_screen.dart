@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/configuration/app_config.dart';
 import '../camera_lab/camera_lab_screen.dart';
+import '../pose_lab/pose_lab_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({required this.config, super.key});
@@ -11,7 +12,7 @@ class DashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rows = <(String, String)>[
-      ('Project status', 'Phase 1: camera'),
+      ('Project status', 'Phase 2: pose'),
       ('Camera engine', 'Under test'),
       ('Other engines', 'Not implemented'),
       ('Device information', 'Not collected yet'),
@@ -30,6 +31,12 @@ class DashboardScreen extends StatelessWidget {
               MaterialPageRoute<void>(builder: (_) => const CameraLabScreen()),
             ),
             child: const Text('Open Camera Lab'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const PoseLabScreen()),
+            ),
+            child: const Text('Open Pose Lab'),
           ),
         ],
       ),
