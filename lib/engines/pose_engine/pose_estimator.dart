@@ -3,7 +3,8 @@ import 'dart:typed_data';
 
 /// One body point in upright image pixels.
 class Landmark {
-  const Landmark(this.id, this.x, this.y, this.z, this.presence, this.time);
+  const Landmark(this.id, this.x, this.y, this.z, this.presence, this.time,
+      [this.visibility]);
 
   final String id;
   final double x;
@@ -13,6 +14,9 @@ class Landmark {
   /// ML Kit: in-frame likelihood (0-1). Not the same as MediaPipe visibility.
   final double presence;
   final Duration time;
+
+  /// MediaPipe only.
+  final double? visibility;
 }
 
 /// A camera frame in NV21 format.
