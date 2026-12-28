@@ -205,7 +205,8 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
         _exercise.joint);
     return '${_exercise.name}\n'
         'Reps: ${_reps.complete}   Incomplete: ${_reps.incomplete}\n'
-        'State: ${_reps.state}\n'
+        'State: ${_reps.state}   ${_exercise.joint}: '
+        '${(_angles['left${_exercise.joint}'] ?? _angles['right${_exercise.joint}'])?.round() ?? '-'}°\n'
         '${warning ?? _feedback}';
   }
 
