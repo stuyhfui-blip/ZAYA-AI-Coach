@@ -5,6 +5,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../engines/analytics_engine/session_report.dart';
 import '../../engines/biomechanics/joint_angles.dart';
 import '../../engines/body_tracking/body_tracker.dart';
 import '../../engines/coaching_engine/coach.dart';
@@ -32,6 +33,7 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
   bool _smoothing = true;
   bool _showAngles = false;
   bool _squatMode = false;
+  final List<Rep> _history = [];
   RepCounter _reps = RepCounter(squat);
   String _feedback = 'Stand sideways, full body in view.';
   final MovementAnalyzer _movement = MovementAnalyzer();
@@ -102,6 +104,7 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
       _tracker.reset();
       _movement.reset();
       _reps = RepCounter(squat);
+      _history.clear();
       _feedback = 'Stand sideways, full body in view.';
       _angleStats.clear();
       _angles = const {};
@@ -153,6 +156,7 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
           _feedback = 'Lost sight of you mid-rep. It was not counted.';
         }
         if (rep != null) {
+          _history.add(rep);
           _feedback = '${repFeedback(rep, analyzeRep(rep, squat))}\n'
               'Last rep lowest knee: ${rep.minKnee.round()}°';
         }
@@ -201,6 +205,20 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
         'Reps: ${_reps.complete}   Incomplete: ${_reps.incomplete}\n'
         'State: ${_reps.state}\n'
         '${warning ?? _feedback}';
+  }
+
+  Future<void> _copyReport() async {
+    final messenger = ScaffoldMessenger.of(context);
+    await Clipboard.setData(ClipboardData(
+      text: sessionReport(
+        provider: _mediaPipe ? 'MediaPipe' : 'ML Kit',
+        reps: _history,
+        latencyMs: _processed == 0 ? 0 : _totalLatency ~/ _processed,
+        processed: _processed,
+        dropped: _dropped,
+      ),
+    ));
+    messenger.showSnackBar(const SnackBar(content: Text('Report copied.')));
   }
 
   @override
@@ -254,10 +272,16 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
             onPressed: () => setState(() {
               _squatMode = !_squatMode;
               _reps = RepCounter(squat);
+              _history.clear();
               _feedback = 'Stand sideways, full body in view.';
             }),
             child: Text(_squatMode ? 'Stop squat coach' : 'Start squat coach'),
           ),
+          if (_squatMode)
+            TextButton(
+              onPressed: _copyReport,
+              child: const Text('Copy report'),
+            ),
           TextButton(
             onPressed: () => setState(() {
               _showAngles = !_showAngles;
