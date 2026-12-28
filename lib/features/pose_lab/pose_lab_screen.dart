@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../engines/biomechanics/joint_angles.dart';
 import '../../engines/body_tracking/body_tracker.dart';
+import '../../engines/movement_engine/movement_analyzer.dart';
 import '../../engines/pose_engine/mediapipe_pose_estimator.dart';
 import '../../engines/pose_engine/ml_kit_pose_estimator.dart';
 import '../../engines/pose_engine/pose_estimator.dart';
@@ -26,6 +27,7 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
   TrackedBody? _body;
   bool _smoothing = true;
   bool _showAngles = false;
+  final MovementAnalyzer _movement = MovementAnalyzer();
   Map<String, double> _angles = const {};
   final Map<String, AngleStats> _angleStats = {};
   int _totalLatency = 0;
@@ -91,6 +93,7 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
       _dropped = 0;
       _totalLatency = 0;
       _tracker.reset();
+      _movement.reset();
       _angleStats.clear();
       _angles = const {};
       _body = null;
@@ -128,11 +131,12 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
           (turned ? image.height : image.width).toDouble(),
           (turned ? image.width : image.height).toDouble(),
         );
-        _body = _tracker.update(result, _imageSize.y);
+        _body = _tracker.update(result, _imageSize.y, _imageSize.x);
         _landmarks = _smoothing ? _body!.landmarks : result;
         _angles = jointAngles(_body!.landmarks);
         _angles.forEach(
             (id, a) => _angleStats.putIfAbsent(id, AngleStats.new).add(a, start));
+        _movement.add(_angles, start);
         _latency = (_clock.elapsed - start).inMilliseconds;
         _processed++;
         _totalLatency += _latency;
@@ -144,17 +148,23 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
     }
   }
 
-  /// Value, range of motion and velocity; "-" when not measurable.
+  /// Value and velocity; "-" when not measurable.
   String _describe(String id) {
     final value = _angles[id];
     if (value == null) return '-';
     final s = _angleStats[id]!;
-    return '${value.round()}° (ROM ${s.range.round()}, '
-        '${s.velocity?.round() ?? '-'}°/s)';
+    return '${value.round()}° (${s.velocity?.round() ?? '-'}°/s)';
   }
 
   String _angleReport() {
-    final lines = <String>['Trunk: ${_describe('trunk')}'];
+    final last = _movement.last;
+    final lines = <String>[
+      'Phase: ${_movement.phase.name}',
+      if (last != null)
+        'Last: ${last.phase.name} ${last.range.round()}° in '
+            '${(last.duration.inMilliseconds / 1000).toStringAsFixed(1)} s',
+      'Trunk: ${_describe('trunk')}',
+    ];
     for (final joint in ['Elbow', 'Shoulder', 'Hip', 'Knee', 'Ankle']) {
       final l = _angles['left$joint'];
       final r = _angles['right$joint'];
