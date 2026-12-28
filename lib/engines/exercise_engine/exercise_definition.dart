@@ -4,24 +4,34 @@ class ExerciseDefinition {
     required this.id,
     required this.name,
     required this.muscles,
-    required this.standingKnee,
-    required this.startKnee,
-    required this.partialKnee,
-    required this.depthKnee,
-    required this.depthHip,
-    required this.maxTrunk,
+    required this.joint,
+    required this.topAngle,
+    required this.startAngle,
+    required this.partialAngle,
+    required this.depthAngle,
     required this.limitations,
+    this.depthHip,
+    this.maxTrunk,
+    this.minHip,
   });
 
   final String id;
   final String name;
   final String muscles;
-  final double standingKnee;
-  final double startKnee;
-  final double partialKnee;
-  final double depthKnee;
-  final double depthHip;
-  final double maxTrunk;
+
+  /// The joint that drives the repetition, such as `Knee` or `Elbow`.
+  final String joint;
+  final double topAngle;
+  final double startAngle;
+  final double partialAngle;
+  final double depthAngle;
+
+  /// Hip must also fold to this angle for a full rep.
+  final double? depthHip;
+  final double? maxTrunk;
+
+  /// Below this hip angle the body line is broken.
+  final double? minHip;
   final String limitations;
 }
 
@@ -29,11 +39,25 @@ const squat = ExerciseDefinition(
   id: 'bodyweight_squat',
   name: 'Bodyweight squat',
   muscles: 'Quadriceps, glutes; secondary: hamstrings, core',
-  standingKnee: 160,
-  startKnee: 145,
-  partialKnee: 130,
-  depthKnee: 75,
+  joint: 'Knee',
+  topAngle: 160,
+  startAngle: 145,
+  partialAngle: 130,
+  depthAngle: 75,
   depthHip: 85,
   maxTrunk: 55,
   limitations: 'Side view only. 2D angles; knee valgus is not visible.',
+);
+
+const pushUp = ExerciseDefinition(
+  id: 'push_up',
+  name: 'Push-up',
+  muscles: 'Chest, triceps; secondary: shoulders, core',
+  joint: 'Elbow',
+  topAngle: 150,
+  startAngle: 135,
+  partialAngle: 125,
+  depthAngle: 90,
+  minHip: 150,
+  limitations: 'Side view only, knees visible. Elbow flare is not visible.',
 );
