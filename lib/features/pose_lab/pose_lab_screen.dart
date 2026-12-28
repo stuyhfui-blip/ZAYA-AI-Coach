@@ -7,10 +7,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../engines/biomechanics/joint_angles.dart';
 import '../../engines/body_tracking/body_tracker.dart';
+import '../../engines/coaching_engine/coach.dart';
+import '../../engines/exercise_engine/exercise_definition.dart';
+import '../../engines/form_analysis/form_analyzer.dart';
 import '../../engines/movement_engine/movement_analyzer.dart';
 import '../../engines/pose_engine/mediapipe_pose_estimator.dart';
 import '../../engines/pose_engine/ml_kit_pose_estimator.dart';
 import '../../engines/pose_engine/pose_estimator.dart';
+import '../../engines/repetition_engine/rep_counter.dart';
 
 /// Live skeleton and inference diagnostics. Portrait only.
 class PoseLabScreen extends StatefulWidget {
@@ -27,6 +31,9 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
   TrackedBody? _body;
   bool _smoothing = true;
   bool _showAngles = false;
+  bool _squatMode = false;
+  RepCounter _reps = RepCounter(squat);
+  String _feedback = 'Stand sideways, full body in view.';
   final MovementAnalyzer _movement = MovementAnalyzer();
   Map<String, double> _angles = const {};
   final Map<String, AngleStats> _angleStats = {};
@@ -94,6 +101,7 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
       _totalLatency = 0;
       _tracker.reset();
       _movement.reset();
+      _reps = RepCounter(squat);
       _angleStats.clear();
       _angles = const {};
       _body = null;
@@ -137,6 +145,12 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
         _angles.forEach(
             (id, a) => _angleStats.putIfAbsent(id, AngleStats.new).add(a, start));
         _movement.add(_angles, start);
+        // 2D knee angles are meaningless from the front.
+        final front = _body!.orientation == BodyOrientation.frontOrBack;
+        final rep = _reps.add(front ? const {} : _angles, start);
+        if (rep != null) {
+          _feedback = repFeedback(rep, analyzeRep(rep, squat));
+        }
         _latency = (_clock.elapsed - start).inMilliseconds;
         _processed++;
         _totalLatency += _latency;
@@ -175,6 +189,15 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
     return lines.join('\n');
   }
 
+  String _squatReport() {
+    final warning =
+        cameraWarning(_angles, _body?.orientation ?? BodyOrientation.unknown);
+    return '${squat.name}\n'
+        'Reps: ${_reps.complete}   Incomplete: ${_reps.incomplete}\n'
+        'State: ${_reps.state}\n'
+        '${warning ?? _feedback}';
+  }
+
   @override
   void dispose() {
     unawaited(SystemChrome.setPreferredOrientations(DeviceOrientation.values));
@@ -211,6 +234,7 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
             padding: const EdgeInsets.all(12),
             child: Text(
               _error ??
+                  (_squatMode ? _squatReport() : null) ??
                   (_showAngles ? _angleReport() : null) ??
                   'Landmarks: ${_landmarks.length}   '
                       'Presence: ${mean.toStringAsFixed(2)}\n'
@@ -220,6 +244,14 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
                       'Stability: ${_body?.stability.toStringAsFixed(2) ?? '-'}   '
                       'View: ${_body?.orientation.name ?? '-'}',
             ),
+          ),
+          FilledButton.tonal(
+            onPressed: () => setState(() {
+              _squatMode = !_squatMode;
+              _reps = RepCounter(squat);
+              _feedback = 'Stand sideways, full body in view.';
+            }),
+            child: Text(_squatMode ? 'Stop squat coach' : 'Start squat coach'),
           ),
           TextButton(
             onPressed: () => setState(() {
