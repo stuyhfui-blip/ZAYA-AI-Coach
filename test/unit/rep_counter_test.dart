@@ -16,7 +16,7 @@ void main() {
 
   test('counts a deep rep once', () {
     final counter = RepCounter(squat);
-    final rep = run(counter, [170, 130, 90, 130, 170, 170]);
+    final rep = run(counter, [170, 130, 60, 130, 170, 170]);
     expect(counter.complete, 1);
     expect(analyzeRep(rep!, squat), isEmpty);
   });
@@ -27,6 +27,13 @@ void main() {
     counter.add(const {}, const Duration(seconds: 3));
     expect(counter.takeRejected(), isTrue);
     expect(counter.complete + counter.incomplete, 0);
+  });
+
+  test('counts a half squat as incomplete', () {
+    final counter = RepCounter(squat);
+    run(counter, [170, 130, 95, 130, 170]);
+    expect(counter.incomplete, 1);
+    expect(counter.complete, 0);
   });
 
   test('flags a shallow rep', () {
