@@ -17,7 +17,7 @@ class TrackedBody {
 
 /// Simplified One Euro filtering with jump rejection. Unseen joints are never invented.
 class BodyTracker {
-  static const double minConfidence = 0.65;
+  static const double minConfidence = 0.5;
   static const double minCutoff = 1.5; // Hz when still.
   static const double beta = 5; // Raises the cutoff as movement speeds up.
   static const double maxJump = 0.25; // Share of image height per frame.
