@@ -21,16 +21,22 @@ List<FormIssue> analyzeRep(Rep rep, ExerciseDefinition exercise) {
   final minHip = exercise.minHip;
   return [
     if (!rep.complete)
-      FormIssue('shallow_depth', exercise.joint,
-          'min ${exercise.joint} ${rep.minAngle.round()}°', 'Go a little lower.'),
+      FormIssue(exercise.shallowId, exercise.joint,
+          'min ${exercise.joint} ${rep.minAngle.round()}°',
+          exercise.shallowText),
     if (minHip != null && rep.minHip < minHip)
       FormIssue('body_line', 'hips', 'min hip ${rep.minHip.round()}°',
           'Keep your body in a straight line.'),
     if (trunk != null && maxTrunk != null && trunk > maxTrunk)
-      FormIssue('trunk_lean', 'trunk', 'max lean ${trunk.round()}°',
-          'Keep your chest more upright.'),
+      FormIssue(exercise.trunkId, 'trunk', 'max lean ${trunk.round()}°',
+          exercise.trunkText),
+    if (rep.shoulder != null &&
+        exercise.maxShoulder != null &&
+        rep.shoulder! > exercise.maxShoulder!)
+      FormIssue('elbow_drift', 'upper arm',
+          'upper arm ${rep.shoulder!.round()}°', 'Keep your elbow by your side.'),
     if (rep.descent < const Duration(milliseconds: 600))
-      FormIssue('fast_descent', 'whole body',
-          '${rep.descent.inMilliseconds} ms down', 'Control the way down.'),
+      FormIssue(exercise.fastId, 'whole body',
+          '${rep.descent.inMilliseconds} ms', exercise.fastText),
   ];
 }
