@@ -13,6 +13,7 @@ import '../../engines/pose_engine/mediapipe_pose_estimator.dart';
 import '../../engines/pose_engine/ml_kit_pose_estimator.dart';
 import '../../engines/pose_engine/pose_estimator.dart';
 import '../../integration/future_zaya_adapter/coach_session.dart';
+import 'voice_coach.dart';
 
 /// Live skeleton and inference diagnostics. Portrait only.
 class PoseLabScreen extends StatefulWidget {
@@ -25,6 +26,8 @@ class PoseLabScreen extends StatefulWidget {
 class _PoseLabScreenState extends State<PoseLabScreen> {
   PoseEstimator _estimator = MlKitPoseEstimator();
   bool _mediaPipe = true;
+  final VoiceCoach _voice = VoiceCoach();
+  bool _voiceOn = true;
   CoachSession _session = CoachSession(squat);
   bool _smoothing = true;
   bool _showAngles = false;
@@ -50,6 +53,15 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
     unawaited(SystemChrome.setPreferredOrientations(
         [DeviceOrientation.portraitUp]));
     unawaited(_open());
+    unawaited(_startVoice());
+  }
+
+  Future<void> _startVoice() async {
+    final ready = await _voice.initialize();
+    if (!mounted || ready) return;
+    setState(() => _voiceOn = false);
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('No Arabic voice found on this phone.')));
   }
 
   Future<void> _open() async {
@@ -136,6 +148,10 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
         _session.angles.forEach(
             (id, a) => _angleStats.putIfAbsent(id, AngleStats.new).add(a, start));
         _movement.add(_session.angles, start);
+        final speech = _session.takeSpeech();
+        if (speech != null && _squatMode && _voiceOn) {
+          unawaited(_voice.say(speech));
+        }
         _latency = (_clock.elapsed - start).inMilliseconds;
         _processed++;
         _totalLatency += _latency;
@@ -200,6 +216,7 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
 
   @override
   void dispose() {
+    unawaited(_voice.stop());
     unawaited(SystemChrome.setPreferredOrientations(DeviceOrientation.values));
     unawaited(_controller?.dispose());
     unawaited(_estimator.dispose());
@@ -213,7 +230,19 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
         ? 0.0
         : _landmarks.fold(0.0, (s, l) => s + l.presence) / _landmarks.length;
     return Scaffold(
-      appBar: AppBar(title: Text('Pose Lab (${_mediaPipe ? 'MediaPipe' : 'ML Kit'})')),
+      appBar: AppBar(
+        title: Text('Pose Lab (${_mediaPipe ? 'MediaPipe' : 'ML Kit'})'),
+        actions: [
+          IconButton(
+            tooltip: 'Voice',
+            icon: Icon(_voiceOn ? Icons.volume_up : Icons.volume_off),
+            onPressed: () {
+              setState(() => _voiceOn = !_voiceOn);
+              if (!_voiceOn) unawaited(_voice.stop());
+            },
+          ),
+        ],
+      ),
       body: Column(
         children: [
           Expanded(
