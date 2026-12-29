@@ -14,6 +14,14 @@ class ExerciseDefinition {
     this.maxTrunk,
     this.minHip,
     this.abortHip,
+    this.needsHip = true,
+    this.maxShoulder,
+    this.shallowId = 'shallow_depth',
+    this.shallowText = 'Go a little lower.',
+    this.fastId = 'fast_descent',
+    this.fastText = 'Control the way down.',
+    this.trunkId = 'trunk_lean',
+    this.trunkText = 'Keep your chest more upright.',
   });
 
   final String id;
@@ -34,6 +42,16 @@ class ExerciseDefinition {
   /// Below this hip angle the body line is broken.
   final double? minHip;
   final String limitations;
+  final bool needsHip;
+
+  /// Upper arm drift away from the trunk, in degrees.
+  final double? maxShoulder;
+  final String shallowId;
+  final String shallowText;
+  final String fastId;
+  final String fastText;
+  final String trunkId;
+  final String trunkText;
 
   /// Below this hip angle the person has left the exercise position.
   final double? abortHip;
@@ -66,3 +84,29 @@ const pushUp = ExerciseDefinition(
   abortHip: 120,
   limitations: 'Side view only, knees visible. Elbow flare is not visible.',
 );
+
+const bicepsCurl = ExerciseDefinition(
+  id: 'biceps_curl',
+  name: 'Biceps curl',
+  muscles: 'Biceps; secondary: forearms',
+  joint: 'Elbow',
+  topAngle: 140,
+  startAngle: 120,
+  partialAngle: 100,
+  depthAngle: 65,
+  needsHip: false,
+  maxShoulder: 40,
+  maxTrunk: 20,
+  shallowId: 'short_curl',
+  shallowText: 'Curl higher.',
+  fastId: 'fast_lift',
+  fastText: 'Lift more slowly.',
+  trunkId: 'trunk_swing',
+  trunkText: 'Do not swing your back.',
+  limitations: 'Experimental. Side view only; wrists are not judged.',
+);
+
+const List<ExerciseDefinition> exercises = [squat, pushUp, bicepsCurl];
+
+ExerciseDefinition nextExercise(ExerciseDefinition current) =>
+    exercises[(exercises.indexOf(current) + 1) % exercises.length];
