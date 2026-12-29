@@ -12,9 +12,9 @@ class DashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rows = <(String, String)>[
-      ('Project status', 'Phase 2: pose'),
-      ('Camera engine', 'Under test'),
-      ('Other engines', 'Not implemented'),
+      ('Project status', 'Squat and push-up coaching'),
+      ('Accuracy', 'Not measured yet'),
+      ('Exercise recognition', 'Not implemented'),
       ('Device information', 'Not collected yet'),
       ('Processing', 'Idle'),
       ('Latest test results', 'None recorded'),
@@ -26,6 +26,13 @@ class DashboardScreen extends StatelessWidget {
         children: [
           for (final (title, value) in rows)
             Card(child: ListTile(title: Text(title), subtitle: Text(value))),
+          FilledButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                  builder: (_) => const PoseLabScreen(training: true)),
+            ),
+            child: const Text('Start training'),
+          ),
           FilledButton(
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const CameraLabScreen()),
