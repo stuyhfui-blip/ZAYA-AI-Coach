@@ -22,9 +22,14 @@ class VoiceCoach {
 
   /// A newer event replaces whatever is still being said.
   Future<void> say(String text) async {
-    await _tts.stop();
-    await _tts.speak(text);
+    lastSaid = '$text (sending)';
+    // Android's speak already flushes the queue, so no stop() first.
+    final result = await _tts.speak(text);
+    lastSaid = '$text (result $result, error $_error)';
   }
+
+  /// Shown on screen so a silent phone can be diagnosed.
+  String lastSaid = 'nothing yet';
 
   /// Says a test phrase and describes what the engine reported.
   Future<String> test() async {
