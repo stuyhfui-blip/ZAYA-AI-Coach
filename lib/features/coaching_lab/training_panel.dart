@@ -17,7 +17,8 @@ class TrainingPanel extends StatelessWidget {
   final int count;
   final int incomplete;
   final String message;
-  final VoidCallback onChangeExercise;
+  /// Null hides the button, when a host app has chosen the exercise.
+  final VoidCallback? onChangeExercise;
   final VoidCallback onSwitchCamera;
   final VoidCallback onCopyReport;
 
@@ -38,8 +39,9 @@ class TrainingPanel extends StatelessWidget {
             alignment: WrapAlignment.center,
             spacing: 8,
             children: [
-              FilledButton(
-                  onPressed: onChangeExercise, child: Text(exercise)),
+              if (onChangeExercise != null)
+                FilledButton(
+                    onPressed: onChangeExercise, child: Text(exercise)),
               OutlinedButton(
                   onPressed: onSwitchCamera,
                   child: const Text('Switch camera')),
