@@ -1,21 +1,16 @@
-import 'package:flutter_tts/flutter_tts.dart';
+const Map<String, String> _corrections = {
+  'shallow_depth': 'انزل أكتر',
+  'body_line': 'خلي جسمك مستقيم',
+  'trunk_lean': 'ارفع صدرك',
+  'fast_descent': 'انزل ببطء',
+};
 
-/// Speaks Arabic with the phone's own speech engine.
-class VoiceCoach {
-  final FlutterTts _tts = FlutterTts();
+const String lostPhrase = 'مش شايفك كويس، العدة ما اتحسبتش';
 
-  /// False when the phone has no Arabic voice installed.
-  Future<bool> initialize() async {
-    final available = await _tts.isLanguageAvailable('ar') == true;
-    if (available) await _tts.setLanguage('ar');
-    return available;
-  }
-
-  /// A newer event replaces whatever is still being said.
-  Future<void> say(String text) async {
-    await _tts.stop();
-    await _tts.speak(text);
-  }
-
-  Future<void> stop() => _tts.stop();
+/// One short sentence per repetition: the count, then the top correction.
+String repPhrase(
+    {required bool complete, required int count, String? issueId}) {
+  final correction = _corrections[issueId];
+  if (!complete) return correction ?? 'العدة ناقصة';
+  return correction == null ? '$count' : '$count. $correction';
 }
