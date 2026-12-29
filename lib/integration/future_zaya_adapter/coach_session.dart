@@ -1,6 +1,7 @@
 import '../../engines/biomechanics/joint_angles.dart';
 import '../../engines/body_tracking/body_tracker.dart';
 import '../../engines/coaching_engine/coach.dart';
+import '../../engines/coaching_engine/voice_phrases.dart';
 import '../../engines/exercise_engine/exercise_definition.dart';
 import '../../engines/form_analysis/form_analyzer.dart';
 import '../../engines/pose_engine/pose_estimator.dart';
@@ -17,6 +18,15 @@ class CoachSession {
   TrackedBody? body;
   Map<String, double> angles = const {};
   String _feedback = 'Sideways to camera, full body in view.';
+
+  String? _speech;
+
+  /// The phrase to say for the latest event, returned once.
+  String? takeSpeech() {
+    final value = _speech;
+    _speech = null;
+    return value;
+  }
 
   /// Camera problems are reported before technique.
   String get message =>
@@ -35,10 +45,16 @@ class CoachSession {
     final rep = reps.add(front ? const {} : angles, time);
     if (reps.takeRejected()) {
       _feedback = 'Lost sight of you mid-rep. It was not counted.';
+      _speech = lostPhrase;
     }
     if (rep != null) {
       history.add(rep);
-      _feedback = '${repFeedback(rep, analyzeRep(rep, exercise))}\n'
+      final issues = analyzeRep(rep, exercise);
+      _speech = repPhrase(
+          complete: rep.complete,
+          count: reps.complete,
+          issueId: issues.isEmpty ? null : issues.first.id);
+      _feedback = '${repFeedback(rep, issues)}\n'
           'Last rep lowest ${exercise.joint}: ${rep.minAngle.round()}°';
     }
   }
