@@ -13,11 +13,15 @@ import '../../engines/pose_engine/mediapipe_pose_estimator.dart';
 import '../../engines/pose_engine/ml_kit_pose_estimator.dart';
 import '../../engines/pose_engine/pose_estimator.dart';
 import '../../integration/future_zaya_adapter/coach_session.dart';
+import '../coaching_lab/training_panel.dart';
 import 'voice_coach.dart';
 
 /// Live skeleton and inference diagnostics. Portrait only.
 class PoseLabScreen extends StatefulWidget {
-  const PoseLabScreen({super.key});
+  const PoseLabScreen({this.training = false, super.key});
+
+  /// Opens with the coach running and the diagnostics hidden.
+  final bool training;
 
   @override
   State<PoseLabScreen> createState() => _PoseLabScreenState();
@@ -50,6 +54,7 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
   @override
   void initState() {
     super.initState();
+    _squatMode = widget.training;
     unawaited(SystemChrome.setPreferredOrientations(
         [DeviceOrientation.portraitUp]));
     unawaited(_open());
@@ -66,7 +71,11 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
 
   Future<void> _startVoice() async {
     final ready = await _voice.initialize();
-    if (!mounted || ready) return;
+    if (!mounted) return;
+    if (ready) {
+      if (widget.training) unawaited(_voice.say('ابدأ'));
+      return;
+    }
     setState(() => _voiceOn = false);
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
         content: Text('No Arabic voice found on this phone.')));
@@ -240,7 +249,9 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
         : _landmarks.fold(0.0, (s, l) => s + l.presence) / _landmarks.length;
     return Scaffold(
       appBar: AppBar(
-        title: Text('Pose Lab (${_mediaPipe ? 'MediaPipe' : 'ML Kit'})'),
+        title: Text(widget.training
+            ? 'ZAYA Coach'
+            : 'Pose Lab (${_mediaPipe ? 'MediaPipe' : 'ML Kit'})'),
         actions: [
           IconButton(
             tooltip: 'Voice',
@@ -268,6 +279,21 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
                     ),
             ),
           ),
+          if (widget.training)
+            TrainingPanel(
+              exercise: _session.exercise.name,
+              count: _session.reps.complete,
+              incomplete: _session.reps.incomplete,
+              message: _error ?? _session.message.split('\n').first,
+              onChangeExercise: () => setState(() => _session = CoachSession(
+                  _session.exercise == squat ? pushUp : squat)),
+              onSwitchCamera: () {
+                _front = !_front;
+                unawaited(_open());
+              },
+              onCopyReport: _copyReport,
+            )
+          else ...[
           Padding(
             padding: const EdgeInsets.all(12),
             child: Text(
@@ -333,6 +359,7 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
             child: const Text('Switch camera'),
           ),
           const SizedBox(height: 16),
+          ],
         ],
       ),
     );
