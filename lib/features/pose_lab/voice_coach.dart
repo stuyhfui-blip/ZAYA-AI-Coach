@@ -3,18 +3,38 @@ import 'package:flutter_tts/flutter_tts.dart';
 /// Speaks Arabic with the phone's own speech engine.
 class VoiceCoach {
   final FlutterTts _tts = FlutterTts();
+  String _language = 'none';
+  String _error = 'none';
 
-  /// False when the phone has no Arabic voice installed.
+  /// False when the phone has no Arabic voice.
   Future<bool> initialize() async {
-    final available = await _tts.isLanguageAvailable('ar') == true;
-    if (available) await _tts.setLanguage('ar');
-    return available;
+    _tts.setErrorHandler((message) => _error = '$message');
+    for (final code in ['ar-EG', 'ar-SA', 'ar']) {
+      if (await _tts.isLanguageAvailable(code) == true) {
+        await _tts.setLanguage(code);
+        await _tts.setVolume(1);
+        _language = code;
+        return true;
+      }
+    }
+    return false;
   }
 
   /// A newer event replaces whatever is still being said.
   Future<void> say(String text) async {
     await _tts.stop();
     await _tts.speak(text);
+  }
+
+  /// Says a test phrase and describes what the engine reported.
+  Future<String> test() async {
+    await _tts.stop();
+    final engine = await _tts.getDefaultEngine;
+    final result = await _tts.speak('تجربة الصوت. واحد، اتنين، تلاتة');
+    // Errors arrive asynchronously.
+    await Future<void>.delayed(const Duration(seconds: 2));
+    return 'Engine: $engine\nLanguage: $_language\n'
+        'Speak result: $result\nError: $_error';
   }
 
   Future<void> stop() => _tts.stop();
