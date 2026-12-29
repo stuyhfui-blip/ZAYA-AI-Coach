@@ -5,6 +5,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/local_storage/session_store.dart';
 import '../../engines/analytics_engine/session_report.dart';
 import '../../engines/biomechanics/joint_angles.dart';
 import '../../engines/exercise_engine/exercise_definition.dart';
@@ -18,7 +19,19 @@ import 'voice_coach.dart';
 
 /// Live skeleton and inference diagnostics. Portrait only.
 class PoseLabScreen extends StatefulWidget {
-  const PoseLabScreen({this.training = false, super.key});
+  const PoseLabScreen({
+    this.training = false,
+    this.exercise = squat,
+    this.onRep,
+    this.onClose,
+    super.key,
+  });
+
+  final ExerciseDefinition exercise;
+
+  /// Set by host apps: called for every complete rep.
+  final VoidCallback? onRep;
+  final VoidCallback? onClose;
 
   /// Opens with the coach running and the diagnostics hidden.
   final bool training;
@@ -32,7 +45,7 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
   bool _mediaPipe = true;
   final VoiceCoach _voice = VoiceCoach();
   bool _voiceOn = true;
-  CoachSession _session = CoachSession(squat);
+  late CoachSession _session = CoachSession(widget.exercise);
   bool _smoothing = true;
   bool _showAngles = false;
   bool _squatMode = false;
@@ -159,8 +172,10 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
           (turned ? image.height : image.width).toDouble(),
           (turned ? image.width : image.height).toDouble(),
         );
+        final before = _session.reps.complete;
         _session.update(result,
             width: _imageSize.x, height: _imageSize.y, time: start);
+        if (_session.reps.complete > before) widget.onRep?.call();
         _landmarks = _smoothing ? _session.body!.landmarks : result;
         _session.angles.forEach(
             (id, a) => _angleStats.putIfAbsent(id, AngleStats.new).add(a, start));
@@ -216,24 +231,32 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
         'Voice: ${_voice.lastSaid}';
   }
 
-  Future<void> _copyReport() async {
-    final messenger = ScaffoldMessenger.of(context);
-    await Clipboard.setData(ClipboardData(
-      text: sessionReport(
+  String _report() => sessionReport(
         provider: _mediaPipe ? 'MediaPipe' : 'ML Kit',
-        reps: _session.history,
         exercise: _session.exercise.name,
         joint: _session.exercise.joint.toLowerCase(),
+        reps: _session.history,
         latencyMs: _processed == 0 ? 0 : _totalLatency ~/ _processed,
         processed: _processed,
         dropped: _dropped,
-      ),
-    ));
+      );
+
+  /// Saves the set before anything restarts the counter.
+  void _saveSet() {
+    if (_session.history.isEmpty) return;
+    unawaited(SessionStore.add(_report(), DateTime.now()));
+    _session.history.clear();
+  }
+
+  Future<void> _copyReport() async {
+    final messenger = ScaffoldMessenger.of(context);
+    await Clipboard.setData(ClipboardData(text: _report()));
     messenger.showSnackBar(const SnackBar(content: Text('Report copied.')));
   }
 
   @override
   void dispose() {
+    _saveSet();
     unawaited(_voice.stop());
     unawaited(SystemChrome.setPreferredOrientations(DeviceOrientation.values));
     unawaited(_controller?.dispose());
@@ -249,6 +272,10 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
         : _landmarks.fold(0.0, (s, l) => s + l.presence) / _landmarks.length;
     return Scaffold(
       appBar: AppBar(
+        leading: widget.onClose == null
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.close), onPressed: widget.onClose),
         title: Text(widget.training
             ? 'ZAYA Coach'
             : 'Pose Lab (${_mediaPipe ? 'MediaPipe' : 'ML Kit'})'),
@@ -285,9 +312,15 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
               count: _session.reps.complete,
               incomplete: _session.reps.incomplete,
               message: _error ?? _session.message.split('\n').first,
-              onChangeExercise: () => setState(() => _session = CoachSession(
-                  _session.exercise == squat ? pushUp : squat)),
+              onChangeExercise: widget.onClose != null
+                  ? null
+                  : () => setState(() {
+                _saveSet();
+                _session = CoachSession(
+                    nextExercise(_session.exercise));
+                      }),
               onSwitchCamera: () {
+                _saveSet();
                 _front = !_front;
                 unawaited(_open());
               },
@@ -312,6 +345,7 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
           FilledButton.tonal(
             onPressed: () {
               setState(() {
+              _saveSet();
               _squatMode = !_squatMode;
               _session = CoachSession(_session.exercise);
             });
@@ -323,7 +357,8 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
           if (_squatMode)
             TextButton(
               onPressed: () => setState(() {
-                _session = CoachSession(_session.exercise == squat ? pushUp : squat);
+                _saveSet();
+                _session = CoachSession(nextExercise(_session.exercise));
               }),
               child: Text('Exercise: ${_session.exercise.name}'),
             ),
@@ -346,6 +381,7 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
           OutlinedButton(
             onPressed: () {
               if (_opening) return;
+              _saveSet();
               _mediaPipe = !_mediaPipe;
               unawaited(_open());
             },
@@ -353,6 +389,7 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
           ),
           FilledButton(
             onPressed: () {
+              _saveSet();
               _front = !_front;
               unawaited(_open());
             },
