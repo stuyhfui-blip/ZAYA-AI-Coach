@@ -3,6 +3,10 @@ const Map<String, String> _corrections = {
   'body_line': 'خلي جسمك مستقيم',
   'trunk_lean': 'ارفع صدرك',
   'fast_descent': 'انزل ببطء',
+  'short_curl': 'ارفع أكتر',
+  'fast_lift': 'ارفع ببطء',
+  'trunk_swing': 'متمرجحش ضهرك',
+  'elbow_drift': 'ثبت كوعك جنبك',
 };
 
 const String lostPhrase = 'مش شايفك كويس، العدة ما اتحسبتش';
