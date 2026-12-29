@@ -203,7 +203,8 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
         'Reps: ${_session.reps.complete}   Incomplete: ${_session.reps.incomplete}\n'
         'State: ${_session.reps.state}   ${_session.exercise.joint}: '
         '${(_session.angles['left${_session.exercise.joint}'] ?? _session.angles['right${_session.exercise.joint}'])?.round() ?? '-'}°\n'
-        '${_session.message}';
+        '${_session.message}\n'
+        'Voice: ${_voice.lastSaid}';
   }
 
   Future<void> _copyReport() async {
@@ -283,10 +284,14 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
             ),
           ),
           FilledButton.tonal(
-            onPressed: () => setState(() {
+            onPressed: () {
+              setState(() {
               _squatMode = !_squatMode;
               _session = CoachSession(_session.exercise);
-            }),
+            });
+              // Confirms that speech works while the coach runs.
+              if (_squatMode && _voiceOn) unawaited(_voice.say('ابدأ'));
+            },
             child: Text(_squatMode ? 'Stop coach' : 'Start coach'),
           ),
           if (_squatMode)
