@@ -5,7 +5,10 @@ import '../exercise_engine/exercise_definition.dart';
 class Rep {
   const Rep(this.complete, this.minAngle, this.maxTrunk, this.descent,
       this.duration, this.confidence,
-      [this.minHip = 180]);
+      [this.minHip = 180, this.shoulder]);
+
+  /// Upper arm drift: 80th percentile, so single spikes are ignored.
+  final double? shoulder;
 
   final double minHip;
 
@@ -51,6 +54,7 @@ class RepCounter {
   double _minAngle = 180;
   double _minHip = 180;
   double? _trunk;
+  final List<double> _shoulders = [];
   final List<double> _recentTrunk = [];
 
   /// Median of three samples, so one bad frame cannot set the maximum.
@@ -74,7 +78,8 @@ class RepCounter {
     }
 
     final knee = mean(exercise.joint);
-    final hip = mean('Hip');
+    final hip = mean('Hip') ?? (exercise.needsHip ? null : 180.0);
+    final shoulder = mean('Shoulder');
     if (state == 'moving') _frames++;
     if (knee == null || hip == null) {
       if (time - _seen > maxGap) _lose();
@@ -98,6 +103,7 @@ class RepCounter {
         _minAngle = knee;
         _minHip = hip;
         _trunk = null;
+        _shoulders.clear();
         _recentTrunk.clear();
         _addTrunk(angles['trunk']);
         _frames = _valid = 1;
@@ -110,6 +116,7 @@ class RepCounter {
         return null;
       }
       _valid++;
+      if (shoulder != null) _shoulders.add(shoulder);
       if (knee < _minAngle) {
         _minAngle = knee;
         _bottom = time;
@@ -132,7 +139,11 @@ class RepCounter {
             _minHip <= (exercise.depthHip ?? 180);
         full ? complete++ : incomplete++;
         return Rep(full, _minAngle, _trunk, _bottom - _start, duration,
-            _valid / _frames, _minHip);
+            _valid / _frames,
+            _minHip,
+            _shoulders.isEmpty
+                ? null
+                : (_shoulders..sort())[(_shoulders.length - 1) * 4 ~/ 5]);
       }
     }
     return null;
