@@ -56,6 +56,14 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
     unawaited(_startVoice());
   }
 
+  Future<void> _testVoice() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final report = await _voice.test();
+    if (!mounted) return;
+    messenger.showSnackBar(SnackBar(
+        duration: const Duration(seconds: 15), content: Text(report)));
+  }
+
   Future<void> _startVoice() async {
     final ready = await _voice.initialize();
     if (!mounted || ready) return;
@@ -238,7 +246,7 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
             icon: Icon(_voiceOn ? Icons.volume_up : Icons.volume_off),
             onPressed: () {
               setState(() => _voiceOn = !_voiceOn);
-              if (!_voiceOn) unawaited(_voice.stop());
+              unawaited(_voiceOn ? _testVoice() : _voice.stop());
             },
           ),
         ],
