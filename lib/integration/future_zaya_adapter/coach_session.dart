@@ -17,7 +17,9 @@ class CoachSession {
   final BodyTracker _tracker = BodyTracker();
   TrackedBody? body;
   Map<String, double> angles = const {};
-  String _feedback = 'Sideways to camera, full body in view.';
+  late String _feedback = exercise.frontView
+      ? 'Face the camera, upper body in view.'
+      : 'Sideways to camera, full body in view.';
 
   String? _speech;
 
@@ -31,7 +33,7 @@ class CoachSession {
   /// Camera problems are reported before technique.
   String get message =>
       cameraWarning(angles, body?.orientation ?? BodyOrientation.unknown,
-          exercise.joint) ??
+          exercise.joint, frontView: exercise.frontView) ??
       _feedback;
 
   void update(List<Landmark> raw,
@@ -40,9 +42,12 @@ class CoachSession {
       required Duration time}) {
     final tracked = body = _tracker.update(raw, height, width);
     angles = jointAngles(tracked.landmarks);
-    // 2D joint angles are meaningless from the front.
-    final front = tracked.orientation == BodyOrientation.frontOrBack;
-    final rep = reps.add(front ? const {} : angles, time);
+    // 2D angles are only usable from the view the exercise was defined for.
+    final wrongView = tracked.orientation ==
+        (exercise.frontView
+            ? BodyOrientation.side
+            : BodyOrientation.frontOrBack);
+    final rep = reps.add(wrongView ? const {} : angles, time);
     if (reps.takeRejected()) {
       _feedback = 'Lost sight of you mid-rep. It was not counted.';
       _speech = lostPhrase;
@@ -55,7 +60,9 @@ class CoachSession {
           count: reps.complete,
           issueId: issues.isEmpty ? null : issues.first.id);
       _feedback = '${repFeedback(rep, issues)}\n'
-          'Last rep lowest ${exercise.joint}: ${rep.minAngle.round()}°';
+          'Last rep ${exercise.raises ? 'highest' : 'lowest'} '
+          '${exercise.joint}: '
+          '${(exercise.raises ? 180 - rep.minAngle : rep.minAngle).round()}°';
     }
   }
 }
