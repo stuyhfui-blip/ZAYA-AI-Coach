@@ -4,6 +4,7 @@ const Map<String, String> _corrections = {
   'trunk_lean': 'ارفع صدرك',
   'fast_descent': 'انزل ببطء',
   'short_curl': 'ارفع أكتر',
+  'low_raise': 'ارفع دراعك أعلى',
   'fast_lift': 'ارفع ببطء',
   'trunk_swing': 'متمرجحش ضهرك',
   'elbow_drift': 'ثبت كوعك جنبك',
