@@ -234,7 +234,9 @@ class _PoseLabScreenState extends State<PoseLabScreen> {
   String _report() => sessionReport(
         provider: _mediaPipe ? 'MediaPipe' : 'ML Kit',
         exercise: _session.exercise.name,
-        joint: _session.exercise.joint.toLowerCase(),
+        joint: _session.exercise.raises
+            ? '180-${_session.exercise.joint.toLowerCase()}'
+            : _session.exercise.joint.toLowerCase(),
         reps: _session.history,
         latencyMs: _processed == 0 ? 0 : _totalLatency ~/ _processed,
         processed: _processed,
