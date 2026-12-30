@@ -15,6 +15,8 @@ class ExerciseDefinition {
     this.minHip,
     this.abortHip,
     this.needsHip = true,
+    this.raises = false,
+    this.frontView = false,
     this.maxShoulder,
     this.shallowId = 'shallow_depth',
     this.shallowText = 'Go a little lower.',
@@ -43,6 +45,11 @@ class ExerciseDefinition {
   final double? minHip;
   final String limitations;
   final bool needsHip;
+
+  /// The joint angle grows during the rep. Thresholds then apply to
+  /// 180 minus the angle.
+  final bool raises;
+  final bool frontView;
 
   /// Upper arm drift away from the trunk, in degrees.
   final double? maxShoulder;
@@ -106,7 +113,34 @@ const bicepsCurl = ExerciseDefinition(
   limitations: 'Experimental. Side view only; wrists are not judged.',
 );
 
-const List<ExerciseDefinition> exercises = [squat, pushUp, bicepsCurl];
+const lateralRaise = ExerciseDefinition(
+  id: 'lateral_raise',
+  name: 'Lateral raise',
+  muscles: 'Side deltoids',
+  joint: 'Shoulder',
+  topAngle: 150,
+  startAngle: 135,
+  partialAngle: 125,
+  depthAngle: 105,
+  needsHip: false,
+  raises: true,
+  frontView: true,
+  maxTrunk: 15,
+  shallowId: 'low_raise',
+  shallowText: 'Raise your arms higher.',
+  fastId: 'fast_lift',
+  fastText: 'Lift more slowly.',
+  trunkId: 'trunk_swing',
+  trunkText: 'Do not swing your body.',
+  limitations: 'Experimental. Front view only; elbow bend is not judged.',
+);
+
+const List<ExerciseDefinition> exercises = [
+  squat,
+  pushUp,
+  bicepsCurl,
+  lateralRaise,
+];
 
 ExerciseDefinition nextExercise(ExerciseDefinition current) =>
     exercises[(exercises.indexOf(current) + 1) % exercises.length];
