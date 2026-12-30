@@ -77,7 +77,8 @@ class RepCounter {
       return v.isEmpty ? null : v.reduce((a, b) => a + b) / v.length;
     }
 
-    final knee = mean(exercise.joint);
+    final raw = mean(exercise.joint);
+    final knee = raw != null && exercise.raises ? 180 - raw : raw;
     final hip = mean('Hip') ?? (exercise.needsHip ? null : 180.0);
     final shoulder = mean('Shoulder');
     if (state == 'moving') _frames++;
